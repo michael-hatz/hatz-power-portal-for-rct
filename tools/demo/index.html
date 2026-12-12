@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<!--
+  Demo-Seite mit erfundenen Daten (keine echte Anlage).
+  Lädt die Karten außerhalb von Home Assistant mit einem simulierten `hass`-Objekt,
+  um die Screenshots in docs/images zu erzeugen (siehe tools/screenshots.sh).
+  Parameter: ?view=dashboard | flow | year
+-->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Hatz Power Portal for RCT – Demo</title>
+<style>
+  body{margin:0;background:#e4e4e4;font-family:Roboto,'Noto Sans',sans-serif}
+  .grid{display:grid;grid-template-columns:1fr 2fr;gap:16px;padding:16px;align-items:start}
+  .col{display:flex;flex-direction:column;gap:16px}
+  .one{padding:16px;max-width:560px}
+  .wide{padding:16px}
+</style>
+<script>
+  // Feste Uhrzeit für reproduzierbare Screenshots: 18.06.2026, 14:30
+  (() => {
+    const FIXED = new Date(2026, 5, 18, 14, 30, 0).getTime();
+    const Real = Date;
+    class FakeDate extends Real {
+      constructor(...a) { if (a.length === 0) super(FIXED); else super(...a); }
+      static now() { return FIXED; }
+    }
+    window.Date = FakeDate;
+  })();
+</script>
+</head>
+<body>
+<div id="root"></div>
+<script>
+// ---------- ha-icon-Ersatz (lädt MDI-Icons über die Iconify-API) ----------
+const iconCache = {};
+customElements.define('ha-icon', class extends HTMLElement {
+  static get observedAttributes() { return ['icon']; }
+  connectedCallback() { this.load(); }
+  attributeChangedCallback() { this.load(); }
+  async load() {
+    const name = (this.getAttribute('icon') || '').replace('mdi:', '');
+    if (!name) return;
+    this.style.display = 'inline-flex';
+    iconCache[name] = iconCache[name] || fetch(`https://api.iconify.design/mdi/${name}.svg`).then((r) => r.text());
+    const svg = await iconCache[name];
+    this.innerHTML = svg.replace('<svg', '<svg style="width:var(--mdc-icon-size,24px);height:var(--mdc-icon-size,24px);fill:currentColor"')
+      .replace(/fill="[^"]*"/g, '');
+  }
+});
+customElements.define('ha-card', class extends HTMLElement { connectedCallback() { this.style.display = 'block'; } });
+
+// ---------- Erfundene Anlage: 9,8 kWp, 15 kWh Speicher ----------
+let seed = 1;
+const rnd = (s) => { let x = Math.sin(s * 9301 + 49297) * 233280; return x - Math.floor(x); };
+const dayKey = (d) => d.getFullYear() * 400 + d.getMonth() * 32 + d.getDate();
+const season = (m) => [0.18, 0.3, 0.55, 0.8, 0.95, 1, 1, 0.92, 0.7, 0.45, 0.22, 0.14][m];
+
+// Tagesverlauf in 5-Minuten-Schritten (kW)
+function simDay(day) {
+  const k = dayKey(day), s = season(day.getMonth()), clouds = 0.55 + 0.45 * rnd(k);
+  const rise = 12 - 8 * s, set = 12 + 9 * s; // Stunden
+  const pts = []; let soc = 45;
+  for (let i = 0; i < 288; i++) {
+    const h = i / 12;
+    let pv = 0;
+    if (h > rise && h < set) pv = Math.sin(Math.PI * (h - rise) / (set - rise)) ** 1.6 * 7.4 * s * clouds;
+    pv *= 0.85 + 0.15 * rnd(k * 1000 + i) - (rnd(k * 77 + Math.floor(i / 6)) > 0.85 ? 0.35 : 0);
+    pv = Math.max(0, pv);
+    let house = 0.32 + 0.08 * rnd(k + i * 3);
+    if (h > 6.5 && h < 7.5) house += 1.1;
+    if (h > 11.8 && h < 12.8) house += 2.3;
+    if (h > 18 && h < 21) house += 0.9 + 0.4 * rnd(k + i);
+    if (h > 14 && h < 15.2 && rnd(k + 5) > 0.4) house += 1.8;
+    // Batterie: + Entladen / - Laden
+    let bat = 0; const surplus = pv - house;
+    if (surplus > 0 && soc < 100) bat = -Math.min(surplus, 3.2, (100 - soc) / 100 * 15 * 12);
+    if (surplus < 0 && soc > 8) bat = Math.min(-surplus, 3.2, (soc - 8) / 100 * 15 * 12);
+    soc += (-bat / 12) / 15 * 100; soc = Math.max(0, Math.min(100, soc));
+    const grid = house - pv - bat; // + Bezug / - Einspeisung
+    pts.push({ t: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, i * 5).getTime(), pv, ac: Math.max(0, pv + bat) * 0.965, house, grid, bat, soc });
+  }
+  return pts;
+}
+
+// Tageswerte (kWh) aus dem Tagesverlauf
+const dayCache = {};
+function dayTotals(day) {
+  const k = dayKey(day);
+  if (dayCache[k]) return dayCache[k];
+  const now = Date.now();
+  const pts = simDay(day).filter((p) => p.t < now);
+  const t = { pv: 0, ac: 0, cons: 0, feed: 0, imp: 0 };
+  pts.forEach((p) => { t.pv += p.pv / 12; t.ac += p.ac / 12; t.cons += p.house / 12; if (p.grid < 0) t.feed += -p.grid / 12; else t.imp += p.grid / 12; });
+  return (dayCache[k] = t);
+}
+const INSTALL = new Date(2021, 3, 14);
+const ID = (x) => `sensor.rct_power_${x}`;
+const MAP = {
+  [ID('all_generators_energy_production_total')]: 'pv',
+  [ID('inverter_energy_production_total')]: 'ac',
+  [ID('consumer_energy_consumption_total')]: 'cons',
+  [ID('grid_energy_production_absolute_total')]: 'feed',
+  [ID('grid_energy_consumption_total')]: 'imp',
+};
+const POWER = {
+  [ID('all_generators_power')]: 'pv', [ID('inverter_ac_power')]: 'ac', [ID('consumer_power')]: 'house',
+  [ID('grid_power')]: 'grid', [ID('battery_power')]: 'bat', [ID('battery_state_of_charge')]: 'soc',
+};
+function sumDays(s, e, key) {
+  let v = 0; const now = Date.now();
+  for (let d = new Date(Math.max(s, INSTALL)); d < e && d.getTime() < now; d.setDate(d.getDate() + 1)) v += dayTotals(new Date(d))[key];
+  return v;
+}
+
+const hass = {
+  states: {},
+  async callWS(msg) {
+    const s = new Date(msg.start_time), e = new Date(msg.end_time), out = {};
+    for (const id of msg.statistic_ids) {
+      const rows = [];
+      if (POWER[id]) {
+        if (msg.period !== '5minute') { out[id] = []; continue; }
+        simDay(s).filter((p) => p.t < Date.now()).forEach((p) => rows.push({ start: p.t, mean: p[POWER[id]] }));
+      } else if (MAP[id]) {
+        const key = MAP[id];
+        for (let d = new Date(s); d < e; ) {
+          const n = new Date(d); msg.period === 'day' ? n.setDate(n.getDate() + 1) : n.setMonth(n.getMonth() + 1);
+          if (d.getTime() >= Date.now() || n <= INSTALL) { d = n; continue; }
+          rows.push({ start: d.getTime(), change: sumDays(d, n, key) });
+          d = n;
+        }
+      }
+      out[id] = rows;
+    }
+    return out;
+  },
+};
+
+// Aktuelle Zustände (Momentanwerte um 14:30 und Zählerstände)
+(function fillStates() {
+  const now = new Date(), today = new Date(now); today.setHours(0, 0, 0, 0);
+  const cur = simDay(today).filter((p) => p.t <= now.getTime()).pop();
+  const st = (id, v, u) => (hass.states[ID(id)] = { state: String(v), attributes: { unit_of_measurement: u } });
+  st('all_generators_power', Math.round(cur.pv * 1000), 'W');
+  st('inverter_ac_power', Math.round(cur.ac * 1000), 'W');
+  st('consumer_power', Math.round(cur.house * 1000), 'W');
+  st('grid_power', Math.round(cur.grid * 1000), 'W');
+  st('battery_power', Math.round(cur.bat * 1000), 'W');
+  st('battery_state_of_charge', (cur.soc / 100).toFixed(3) * 100, '%');
+  const mS = new Date(now.getFullYear(), now.getMonth(), 1), yS = new Date(now.getFullYear(), 0, 1), end = new Date(now.getTime() + 1);
+  const pv = { day: sumDays(today, end, 'pv'), month: sumDays(mS, end, 'pv'), year: sumDays(yS, end, 'pv') };
+  for (const [per, v] of Object.entries(pv)) {
+    st(`generator_a_energy_production_${per}`, Math.round(v * 0.58 * 1000), 'Wh');
+    st(`generator_b_energy_production_${per}`, Math.round(v * 0.42 * 1000), 'Wh');
+  }
+  st('grid_energy_production_day', Math.round(sumDays(today, end, 'feed') * 1000), 'Wh');
+  st('grid_energy_production_month', Math.round(sumDays(mS, end, 'feed') * 1000), 'Wh');
+  st('grid_energy_production_year', Math.round(sumDays(yS, end, 'feed') * 1000), 'Wh');
+  st('all_generators_energy_production_total', Math.round(sumDays(INSTALL, end, 'pv')), 'kWh');
+  st('grid_energy_production_absolute_total', Math.round(sumDays(INSTALL, end, 'feed')), 'kWh');
+})();
+
+// ---------- Karten einsetzen ----------
+function card(tag, cfg = {}) { const el = document.createElement(tag); el.setConfig(cfg); el.hass = hass; return el; }
+const view = new URLSearchParams(location.search).get('view') || 'dashboard';
+const root = document.getElementById('root');
+const s = document.createElement('script'); s.src = '../../dist/hatz-power-portal-for-rct.js';
+s.onload = () => {
+  if (view === 'dashboard') {
+    root.className = 'grid';
+    const a = document.createElement('div'), b = document.createElement('div'); a.className = b.className = 'col';
+    a.append(card('rct-energiefluss-card'), card('rct-uebersicht-card'));
+    b.append(card('rct-tagesverlauf-card'), card('rct-monat-card'));
+    root.append(a, b);
+  } else if (view === 'flow') {
+    root.className = 'one'; root.append(card('rct-energiefluss-card'));
+  } else if (view === 'year') {
+    root.className = 'wide'; root.append(card('rct-monat-card', { range: 'jahr', compare: 'vorjahr' }));
+  }
+};
+document.head.append(s);
+</script>
+</body>
+</html>
