@@ -9,8 +9,8 @@
 
 ## Deutsch
 
-Das Hatz Power Portal besteht aus vier Lovelace-Karten, die direkt die Sensoren der offiziellen
-Home-Assistant-Integration **RCT Power** nutzen. Es braucht keine Cloud und keine zusätzlichen Integrationen:
+Das Hatz Power Portal besteht aus vier Lovelace-Karten, die direkt die Sensoren der Community-Integration
+[**RCT Power**](https://github.com/weltenwort/home-assistant-rct-power-integration) (von weltenwort, Installation über HACS/Marketplace) nutzen. Es braucht keine Cloud:
 die Karten lesen den aktuellen Zustand und die Langzeitstatistik von Home Assistant.
 
 | Karte | Inhalt |
@@ -29,9 +29,9 @@ die Karten lesen den aktuellen Zustand und die Langzeitstatistik von Home Assist
 
 ## English
 
-Hatz Power Portal is a set of four Lovelace cards built on the sensors of the official
-Home Assistant **RCT Power** integration. No cloud and no extra integrations are needed: the cards read
-Home Assistant's current states and long-term statistics.
+Hatz Power Portal is a set of four Lovelace cards built on the sensors of the community
+[**RCT Power**](https://github.com/weltenwort/home-assistant-rct-power-integration) integration (by weltenwort, installed via HACS/Marketplace). No cloud is needed:
+the cards read Home Assistant's current states and long-term statistics.
 
 | Card | Shows |
 |---|---|

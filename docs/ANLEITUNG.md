@@ -4,17 +4,38 @@
 
 ## Voraussetzungen
 
-- Home Assistant (getestet mit 2026.12)
+- Home Assistant 2026.3 oder neuer (getestet mit 2026.12)
 - Ein RCT-Power-Wechselrichter (z. B. Power Storage DC), der per LAN oder WLAN im **gleichen Netzwerk** wie Home Assistant hängt
 - Die IP-Adresse des Wechselrichters. Am besten im Router eine feste IP-Adresse für ihn vergeben, damit sie sich nicht ändert.
 
 ## 1. Die Integration „RCT Power“ einrichten
 
-Die Integration gehört zum Lieferumfang von Home Assistant, es muss nichts nachinstalliert werden.
+„RCT Power“ ist **keine** eingebaute Integration, sondern eine Community-Integration von weltenwort:
+<https://github.com/weltenwort/home-assistant-rct-power-integration>. Sie muss zuerst installiert werden.
+
+### 1a. Integration installieren
+
+**Über den Marketplace (ab 2026.11) bzw. HACS (bis 2026.10):**
+
+1. **Einstellungen → Marketplace** (bzw. **HACS**) öffnen und nach **RCT Power** suchen.
+   Wird sie nicht gefunden: **Aus Link hinzufügen** (HACS: ⋮ → **Benutzerdefinierte Repositories**) mit
+   `https://github.com/weltenwort/home-assistant-rct-power-integration`, Typ **Integration**.
+2. **RCT Power** installieren.
+3. Home Assistant **neu starten**.
+
+**Von Hand:**
+
+1. Im Konfigurationsordner (dort, wo `configuration.yaml` liegt) den Ordner `custom_components/rct_power` anlegen.
+2. Alle Dateien aus [`custom_components/rct_power/`](https://github.com/weltenwort/home-assistant-rct-power-integration/tree/main/custom_components/rct_power) dort hineinkopieren.
+3. Home Assistant neu starten.
+
+### 1b. Integration einrichten
 
 1. **Einstellungen → Geräte & Dienste → Integration hinzufügen**.
 2. Nach **RCT Power** suchen und auswählen.
-3. **Host**: IP-Adresse des Wechselrichters eintragen. **Port**: `8899` (Standard) stehen lassen.
+3. **Host**: IP-Adresse des Wechselrichters. **Port**: `8899` (Standard) stehen lassen.
+   **Name**: wird allen Entitäten vorangestellt. Die Karten erwarten Entitäten, die mit `sensor.rct_power_` beginnen;
+   bei einem anderen Namen die IDs in der Kartenkonfiguration angeben (siehe [Optionen](#optionen)).
 4. Absenden. Home Assistant legt ein Gerät mit vielen Sensoren an, z. B. `sensor.rct_power_battery_state_of_charge`.
 
 **Prüfen:** Unter **Einstellungen → Geräte & Dienste → RCT Power** das Gerät öffnen. Die Leistungssensoren sollten Werte zeigen.
@@ -41,7 +62,7 @@ Die Karten erwarten die Standardnamen, die mit `sensor.rct_power_…` beginnen. 
 
 Wenn eine Karte `0` zeigt oder ein Diagramm leer bleibt:
 
-- **Entität deaktiviert?** Manche Sensoren der Integration sind ab Werk deaktiviert. In der Entitätsliste des Geräts unter „Deaktivierte Entitäten“ nachsehen und aktivieren.
+- **Entität deaktiviert?** Ist ein benötigter Sensor deaktiviert, in der Entitätsliste des Geräts unter „Deaktivierte Entitäten“ nachsehen und aktivieren.
 - **Andere ID?** Wenn das Gerät umbenannt wurde, heißen die Entitäten anders. Dann die IDs in der Kartenkonfiguration angeben (siehe [Optionen](#optionen)).
 
 > Die Diagramme nutzen die **Langzeitstatistik** von Home Assistant. Daten gibt es deshalb erst ab dem Zeitpunkt,

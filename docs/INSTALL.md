@@ -4,17 +4,38 @@
 
 ## Requirements
 
-- Home Assistant (tested with 2026.12)
+- Home Assistant 2026.3 or later (tested with 2026.12)
 - An RCT Power inverter (e.g. Power Storage DC) connected by LAN or Wi-Fi to the **same network** as Home Assistant
 - The inverter's IP address. Best give it a fixed address in your router so it does not change.
 
 ## 1. Set up the RCT Power integration
 
-The integration ships with Home Assistant; nothing needs to be installed.
+"RCT Power" is **not** built into Home Assistant; it is a community integration by weltenwort:
+<https://github.com/weltenwort/home-assistant-rct-power-integration>. Install it first.
+
+### 1a. Install the integration
+
+**Via the Marketplace (2026.11 and later) or HACS (up to 2026.10):**
+
+1. Open **Settings → Marketplace** (or **HACS**) and search for **RCT Power**.
+   If it is not listed: **Add from link** (HACS: ⋮ → **Custom repositories**) with
+   `https://github.com/weltenwort/home-assistant-rct-power-integration`, type **Integration**.
+2. Install **RCT Power**.
+3. **Restart** Home Assistant.
+
+**Manually:**
+
+1. In your config folder (where `configuration.yaml` is), create the folder `custom_components/rct_power`.
+2. Copy all files from [`custom_components/rct_power/`](https://github.com/weltenwort/home-assistant-rct-power-integration/tree/main/custom_components/rct_power) into it.
+3. Restart Home Assistant.
+
+### 1b. Set up the integration
 
 1. **Settings → Devices & services → Add integration**.
 2. Search for **RCT Power** and select it.
 3. **Host**: the inverter's IP address. **Port**: leave `8899` (default).
+   **Name**: used as prefix for all entities. The cards expect entities starting with `sensor.rct_power_`;
+   with a different name, set the IDs in the card configuration (see [Options](#options)).
 4. Submit. Home Assistant creates a device with many sensors, e.g. `sensor.rct_power_battery_state_of_charge`.
 
 **Check:** open the device under **Settings → Devices & services → RCT Power**. The power sensors should show values.
@@ -41,7 +62,7 @@ The cards expect the default names starting with `sensor.rct_power_…`. They us
 
 If a card shows `0` or a chart stays empty:
 
-- **Entity disabled?** Some of the integration's sensors are disabled by default. Look under "disabled entities" in the device's entity list and enable them.
+- **Entity disabled?** If a needed sensor is disabled, look under "disabled entities" in the device's entity list and enable them.
 - **Different ID?** If you renamed the device, the entity IDs differ. Set them in the card configuration (see [Options](#options)).
 
 > The charts use Home Assistant's **long-term statistics**, so data starts when the integration was set up.
