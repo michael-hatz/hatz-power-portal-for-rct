@@ -1,7 +1,8 @@
 # Hatz Power Portal for RCT
 
-**Ein Solar-Dashboard für Home Assistant und RCT-Power-Wechselrichter – im Stil eines klassischen Hersteller-Portals.**
-*A solar dashboard for Home Assistant and RCT Power inverters, styled like a classic manufacturer portal.*
+**Ein Ersatz für das RCT-Portal für [Home Assistant](https://www.home-assistant.io/). RCT ist insolvent und das gewohnte RCT-Portal ist nicht mehr verfügbar. Dieses Dashboard bringt die gewohnte Ansicht über Home Assistant zurück.**
+
+*A replacement for the RCT portal for [Home Assistant](https://www.home-assistant.io/). RCT is insolvent and the familiar RCT portal is no longer available. This dashboard brings the familiar view back through Home Assistant.*
 
 ![Dashboard](docs/images/dashboard.png)
 
